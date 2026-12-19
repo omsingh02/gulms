@@ -48,6 +48,10 @@ fn mime_for(ext: &str) -> &'static str {
 fn format_inline(text: &str, base_dir: Option<&Path>) -> String {
     let text = escape_html(text);
 
+    let text = RE_BOLD.replace_all(&text, "<strong>$1</strong>");
+    let text = RE_ITALIC.replace_all(&text, "<em>$1</em>");
+    let text = RE_CODE.replace_all(&text, "<code>$1</code>");
+
     let text = RE_IMAGE.replace_all(&text, |caps: &regex::Captures| {
         let alt = &caps[1];
         let src = &caps[2];
@@ -74,9 +78,7 @@ fn format_inline(text: &str, base_dir: Option<&Path>) -> String {
             r#"<figure class="doc-figure"><img src="{final_src}" alt="{alt}">{caption}</figure>"#
         )
     });
-    let text = RE_BOLD.replace_all(&text, "<strong>$1</strong>");
-    let text = RE_ITALIC.replace_all(&text, "<em>$1</em>");
-    RE_CODE.replace_all(&text, "<code>$1</code>").into_owned()
+    text.into_owned()
 }
 
 /// Wrap a "[Figure N]" caption and the picture right after it in one block, so a page

@@ -521,19 +521,40 @@ pub fn download_course(
     let (mut done, mut cached, mut failed) = (0, 0, 0);
     for (i, (material, name)) in files.iter().enumerate() {
         let dir = base.join(sanitize_filename(material.category.name()));
-        let target = dir.join(sanitize_filename(name));
+        let target_name =
+            if material.is_url() && !name.ends_with(".html") && !name.ends_with(".htm") {
+                format!("{}.html", name)
+            } else {
+                name.clone()
+            };
+        let target = dir.join(sanitize_filename(&target_name));
         let position = format!("[{:>2}/{}]", i + 1, files.len());
 
-        if material.filesize > 0
-            && std::fs::metadata(&target).is_ok_and(|m| m.len() == material.filesize)
-        {
-            println!("  {} {} {}", position, name, "(cached)".dimmed());
+        let is_cached = if material.filesize > 0 {
+            std::fs::metadata(&target).is_ok_and(|m| m.len() == material.filesize)
+        } else {
+            std::fs::metadata(&target).is_ok_and(|m| m.len() > 0)
+        };
+
+        if is_cached {
+            println!("  {} {} {}", position, target_name, "(cached)".dimmed());
             cached += 1;
             continue;
         }
-        print!("  {} {} ({})... ", position, name, material.size_human());
+        print!(
+            "  {} {} ({})... ",
+            position,
+            target_name,
+            material.size_human()
+        );
         let _ = std::io::Write::flush(&mut std::io::stdout());
-        match download_material(material, &store.config, Some(&dir), false, Some(name)) {
+        match download_material(
+            material,
+            &store.config,
+            Some(&dir),
+            false,
+            Some(&target_name),
+        ) {
             Ok(_) => {
                 println!("{}", "done".green());
                 done += 1;
@@ -543,6 +564,30 @@ pub fn download_course(
                 failed += 1;
             }
         }
+    }
+
+    let web_links: Vec<&Material> = course
+        .materials
+        .iter()
+        .filter(|m| m.is_url() && m.fileurl.is_some())
+        .collect();
+    if !web_links.is_empty() {
+        let links_dir = base.join(sanitize_filename(
+            crate::categorizer::Category::WebLinks.name(),
+        ));
+        let _ = std::fs::create_dir_all(&links_dir);
+        let mut md = format!("# Web Links & Videos — {}\n\n", course.fullname);
+        for m in &web_links {
+            let section = m
+                .sections
+                .first()
+                .map(|s| format!(" ({})", s))
+                .unwrap_or_default();
+            if let Some(u) = &m.fileurl {
+                md.push_str(&format!("* [{}]({}){}\n", m.name, u, section));
+            }
+        }
+        let _ = std::fs::write(links_dir.join("links.md"), md);
     }
 
     println!(

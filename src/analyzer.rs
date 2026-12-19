@@ -89,8 +89,9 @@ pub fn analyze_bytes(bytes: &[u8], raw_filename: &str) -> PptMeta {
 
     let mut slide_names: Vec<String> = zip
         .file_names()
+        .filter_map(Result::ok)
         .filter(|n| RE_SLIDE_PART.is_match(n))
-        .map(str::to_string)
+        .map(|n| n.into_owned())
         .collect();
     // Numeric order of the first number in the path (slide2 before slide10).
     slide_names.sort_by_key(|n| {

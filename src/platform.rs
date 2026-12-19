@@ -56,6 +56,13 @@ pub fn open_folder(path: &Path) -> Result<()> {
     open_with_system(path)
 }
 
+/// Open a URL in the user's default web browser.
+pub fn open_url(url: &str) -> Result<()> {
+    let opener = system_opener();
+    spawn_detached(opener, Path::new(url))
+        .map_err(|e| format!("could not launch {} for '{}': {}", opener, url, e).into())
+}
+
 fn open_with_system(path: &Path) -> Result<()> {
     let opener = system_opener();
     spawn_detached(opener, path).map_err(|e| {

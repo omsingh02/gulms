@@ -575,6 +575,13 @@ fn run() -> Result<()> {
         }
         Commands::Open { query, course } => {
             let found = pick_material(&store, &query, course.as_deref())?;
+            if found.material.is_url()
+                && let Some(url) = found.material.fileurl.as_deref()
+            {
+                println!("{} Opening link: {}", "✓".green(), url);
+                platform::open_url(url).map_err(|e| format!("failed to open link: {}", e))?;
+                return Ok(());
+            }
             let path = download_material(found.material, &store.config, None, true, None)
                 .map_err(|e| format!("download failed: {}", e))?;
             println!("{} Opening file: {}", "✓".green(), path.display());

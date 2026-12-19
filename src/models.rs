@@ -134,8 +134,16 @@ pub struct Material {
 }
 
 impl Material {
+    pub fn is_url(&self) -> bool {
+        self.category == Category::WebLinks
+    }
+
     pub fn size_human(&self) -> String {
-        format_size(self.filesize)
+        if self.is_url() {
+            "link".to_string()
+        } else {
+            format_size(self.filesize)
+        }
     }
 
     pub fn is_ppt(&self) -> bool {

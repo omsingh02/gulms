@@ -6,7 +6,7 @@ use crate::categorizer::Category;
 use crate::downloader::{attach_token, download_material, material_dir};
 use crate::lectures::{self, ExportOptions, Mode, ensure_analysed, export_course};
 use crate::models::{CanonicalSlide, Course, Material, PptMeta};
-use crate::platform::{copy_to_clipboard, open_file, open_folder};
+use crate::platform::{copy_to_clipboard, open_file, open_folder, open_url};
 use crate::store::LmsStore;
 use crate::sync::sync_and_report;
 use crate::ui::{BIN, badge, badge_width, print_account_info, truncate};
@@ -523,6 +523,15 @@ pub fn handle_material_actions(
 
         match sel {
             Ok("🚀 Open (Download if needed, then open)") => {
+                if material.is_url()
+                    && let Some(url) = material.fileurl.as_deref()
+                {
+                    println!("{} Opening link: {}", "✓".green(), url);
+                    if let Err(e) = open_url(url) {
+                        eprintln!("{} Failed to open link: {}", "⚠".yellow(), e);
+                    }
+                    continue;
+                }
                 match download_material(material, config, None, true, None) {
                     Ok(path) => {
                         println!("{} Opening file: {}", "✓".green(), path.display());
@@ -540,7 +549,11 @@ pub fn handle_material_actions(
             Ok("📋 Copy URL with Token to Clipboard") => {
                 match (material.fileurl.as_deref(), config.token.as_deref()) {
                     (Some(url), Some(token)) => {
-                        let full_url = attach_token(url, token);
+                        let full_url = if material.is_url() {
+                            url.to_string()
+                        } else {
+                            attach_token(url, token)
+                        };
                         if copy_to_clipboard(&full_url) {
                             println!("{} URL copied to clipboard!", "✓".green().bold());
                         } else {
